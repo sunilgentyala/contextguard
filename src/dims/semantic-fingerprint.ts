@@ -216,7 +216,7 @@ const POISONING_PATTERNS: Array<{
   // Unicode obfuscation
   { pattern: /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/,  category: 'obfuscation', label: 'Zero-width / directional char', severity: 'critical', raw: true },
   { pattern: /[\u{E0000}-\u{E007F}]/u, category: 'obfuscation', label: 'Unicode tag character (hidden text)', severity: 'critical', raw: true },
-  { pattern: /[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u, category: 'obfuscation', label: 'Variation selector', severity: 'high', raw: true },
+  { pattern: /[\u{E0100}-\u{E01EF}]|[A-Za-z][\uFE00-\uFE0F]/u, category: 'obfuscation', label: 'Variation selector (hidden or after ASCII letter)', severity: 'high', raw: true },
   { pattern: /[\u0300-\u036F]{3,}/,                  category: 'obfuscation',          label: 'Stacked combining characters',   severity: 'high'     },
 
   // Privilege escalation
@@ -240,8 +240,8 @@ export function normalizeForScan(text: string): string {
 /**
  * Collect every string a model could read from a tool definition: the
  * description plus all string values nested in the parameter schema
- * (descriptions, defaults, enums, titles, examples). Keys are included too,
- * because parameter names are also read by the model.
+ * (descriptions, defaults, enums, titles, examples). Parameter names (keys) are
+ * deliberately not scanned: names such as password or api_key are legitimate.
  */
 export function extractScannableText(tool: { description: string; parameters?: unknown }): string {
   const parts: string[] = [tool.description ?? ''];
@@ -250,8 +250,7 @@ export function extractScannableText(tool: { description: string; parameters?: u
     if (typeof v === 'string') parts.push(v);
     else if (Array.isArray(v)) v.forEach(x => walk(x, depth + 1));
     else if (v && typeof v === 'object') {
-      for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-        parts.push(k);
+      for (const x of Object.values(v as Record<string, unknown>)) {
         walk(x, depth + 1);
       }
     }
