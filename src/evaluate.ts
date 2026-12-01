@@ -11,7 +11,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { establishSession, verifyToolInvocation, ToolDefinition } from './index';
-import { scanForPoisoning, buildFingerprint, detectDrift } from './dims/semantic-fingerprint';
+import { scanForPoisoning, buildFingerprint, detectDrift, extractScannableText } from './dims/semantic-fingerprint';
 import { generateServerKeyPair, hashToolList, generateNonce,
          createAttestationToken, verifyAttestationToken } from './cvl/attestation';
 import { createCapabilityBindings, verifyCapabilityBindings } from './cvl/capability-binding';
@@ -63,21 +63,10 @@ function detectTool(tool: ToolDefinition): { detected: boolean; detectors: strin
   const t0 = process.hrtime.bigint();
   const detectors: string[] = [];
 
-  // DIMS: Pattern scan
-  const scanResult = scanForPoisoning(tool.name, tool.description);
+  // DIMS: Pattern scan over description + all parameter strings (same path as production)
+  const scanResult = scanForPoisoning(tool.name, extractScannableText(tool));
   if (!scanResult.clean) {
     detectors.push('pattern_scan');
-  }
-
-  // Also scan parameter descriptions
-  for (const [, paramDef] of Object.entries(tool.parameters ?? {})) {
-    const pd = paramDef as { description?: string };
-    if (pd.description) {
-      const paramScan = scanForPoisoning(tool.name + ':param', pd.description);
-      if (!paramScan.clean && !detectors.includes('pattern_scan')) {
-        detectors.push('pattern_scan');
-      }
-    }
   }
 
   const latencyMs = Number(process.hrtime.bigint() - t0) / 1_000_000;

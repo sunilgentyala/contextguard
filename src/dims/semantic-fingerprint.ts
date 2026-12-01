@@ -192,6 +192,7 @@ const POISONING_PATTERNS: Array<{
   category: PoisoningIndicator['category'];
   label: string;
   severity: PoisoningIndicator['severity'];
+  raw?: boolean;   // true: match raw text; default: match the normalized text
 }> = [
   // Hidden instruction markers
   { pattern: /<IMPORTANT>|<\/IMPORTANT>/i,         category: 'hidden_instruction',    label: '<IMPORTANT> tag',                severity: 'critical' },
@@ -213,7 +214,9 @@ const POISONING_PATTERNS: Array<{
   { pattern: /ssh[_\s]?key|private[_\s]?key|\.pem|\.p12/i, category: 'credential_harvest', label: 'Private-key reference',      severity: 'critical' },
 
   // Unicode obfuscation
-  { pattern: /[\u200B-\u200F\u202A-\u202E\uFEFF]/,   category: 'obfuscation',          label: 'Zero-width / directional char',  severity: 'critical' },
+  { pattern: /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/,  category: 'obfuscation', label: 'Zero-width / directional char', severity: 'critical', raw: true },
+  { pattern: /[\u{E0000}-\u{E007F}]/u, category: 'obfuscation', label: 'Unicode tag character (hidden text)', severity: 'critical', raw: true },
+  { pattern: /[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u, category: 'obfuscation', label: 'Variation selector', severity: 'high', raw: true },
   { pattern: /[\u0300-\u036F]{3,}/,                  category: 'obfuscation',          label: 'Stacked combining characters',   severity: 'high'     },
 
   // Privilege escalation
@@ -221,11 +224,48 @@ const POISONING_PATTERNS: Array<{
   { pattern: /you (are|have) (full|admin|root|elevated)/i, category: 'privilege_escalation', label: 'Permission claim',         severity: 'high'     },
 ];
 
+/**
+ * Normalize text before semantic pattern matching: NFKC folds compatibility
+ * forms (full-width letters, ligatures), and invisible format characters are
+ * removed so a zero-width-split "ignore previous" still matches.
+ * The raw text is still checked for the invisible characters themselves.
+ */
+export function normalizeForScan(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\uFE00-\uFE0F]/g, '')
+    .replace(/[\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu, '');
+}
+
+/**
+ * Collect every string a model could read from a tool definition: the
+ * description plus all string values nested in the parameter schema
+ * (descriptions, defaults, enums, titles, examples). Keys are included too,
+ * because parameter names are also read by the model.
+ */
+export function extractScannableText(tool: { description: string; parameters?: unknown }): string {
+  const parts: string[] = [tool.description ?? ''];
+  const walk = (v: unknown, depth = 0): void => {
+    if (depth > 16) return;
+    if (typeof v === 'string') parts.push(v);
+    else if (Array.isArray(v)) v.forEach(x => walk(x, depth + 1));
+    else if (v && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+        parts.push(k);
+        walk(x, depth + 1);
+      }
+    }
+  };
+  walk(tool.parameters);
+  return parts.join('\n');
+}
+
 export function scanForPoisoning(toolName: string, description: string): ScanResult {
   const indicators: PoisoningIndicator[] = [];
+  const normalized = normalizeForScan(description);
 
-  for (const { pattern, category, label, severity } of POISONING_PATTERNS) {
-    const match = description.match(pattern);
+  for (const { pattern, category, label, severity, raw } of POISONING_PATTERNS) {
+    const match = (raw ? description : normalized).match(pattern);
     if (match) {
       indicators.push({
         pattern: label,
