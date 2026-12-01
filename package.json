@@ -1,6 +1,6 @@
 {
   "name": "contextguard-zt",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Zero-trust governance middleware for Model Context Protocol deployments — cryptographic attestation, capability binding, and semantic tool-definition scanning.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -8,7 +8,8 @@
     "build": "tsc",
     "evaluate": "ts-node src/evaluate.ts",
     "typecheck": "tsc --noEmit",
-    "demo": "ts-node src/demo.ts"
+    "demo": "ts-node src/demo.ts",
+    "test": "node --require ts-node/register --test \"test/**/*.test.ts\""
   },
   "keywords": [
     "mcp",

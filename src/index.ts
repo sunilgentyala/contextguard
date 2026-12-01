@@ -7,10 +7,10 @@
 
 import { ToolDefinition, generateServerKeyPair, KeyPair, generateNonce,
          createAttestationToken, verifyAttestationToken, AttestationToken } from './cvl/attestation';
-import { ToolBinding, createCapabilityBindings, verifyCapabilityBindings,
+import { ToolBinding, createCapabilityBindings, verifyCapabilityBindings, reapproveBinding,
          CapabilityBindingResult } from './cvl/capability-binding';
 import { SemanticFingerprint, buildFingerprint, detectDrift, scanForPoisoning,
-         DriftResult, ScanResult, DEFAULT_DRIFT_THRESHOLD } from './dims/semantic-fingerprint';
+         DriftResult, ScanResult, DEFAULT_DRIFT_THRESHOLD, extractScannableText } from './dims/semantic-fingerprint';
 
 export interface ServerSession {
   serverId: string;
@@ -59,6 +59,17 @@ export function establishSession(serverId: string, tools: ToolDefinition[]): Ser
 }
 
 /**
+ * Explicit re-approval of a changed or newly added tool. Rebinds the tool with
+ * a higher approval counter and refreshes its fingerprint. The caller decides
+ * when to call this (after human or policy review); the pipeline never does.
+ */
+export function reapproveTool(session: ServerSession, tool: ToolDefinition): void {
+  session.capabilityBindings = reapproveBinding(tool, session.capabilityBindings, session.keyPair.privateKey);
+  session.fingerprints.set(tool.name, buildFingerprint(tool.name, tool.description));
+  session.currentTools = [...session.currentTools.filter(t => t.name !== tool.name), tool];
+}
+
+/**
  * Core verification pipeline — called before every tool invocation.
  * Returns a VerificationResult with sub-millisecond latency on modern hardware.
  */
@@ -90,7 +101,10 @@ export function verifyToolInvocation(
 
   const storedFingerprint = session.fingerprints.get(toolName) ?? null;
   const driftResult = detectDrift(toolName, toolDescription, storedFingerprint, driftThreshold);
-  const scanResult = scanForPoisoning(toolName, toolDescription);
+  // Scan the description AND every string in the parameter schema.
+  const scanResult = scanForPoisoning(
+    toolName, tool ? extractScannableText(tool) : toolDescription
+  );
 
   // ── Authorization decision ─────────────────────────────────────────────
   const cvlPass = attestationCheck.valid && bindingResult.allValid;

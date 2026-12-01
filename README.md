@@ -33,7 +33,7 @@ ContextGuard sits between the MCP client and server and checks each invocation a
 
 | Threat | How ContextGuard responds |
 | --- | --- |
-| **Server impersonation** | ECDSA P-256 attestation with a fresh nonce per call |
+| **Server impersonation** | ECDSA P-256 attestation token with a fresh nonce (prototype: the demo key is generated in-session, so pinned-key verification is still needed, see [#1](https://github.com/sunilgentyala/contextguard/issues/1)) |
 | **Rug pull** (tool changes after approval) | Signed capability binding; any mutation breaks the signature |
 | **Tool poisoning** (hidden instructions) | Pattern scan plus TF-IDF/LSH semantic fingerprint and drift detection |
 | **Supply chain tampering** | Provenance and dependency checks (simulated in this release) |
@@ -48,6 +48,7 @@ cd contextguard
 npm install
 npm run demo        # the run shown in the GIF above
 npm run evaluate    # full 40-entry corpus evaluation
+npm test            # 18 regression tests (node:test)
 ```
 
 Node.js 18+ required.
@@ -153,6 +154,26 @@ if (!result.authorized) {
   console.log(`Authorized in ${result.latencyMs.toFixed(2)}ms`);
 }
 ```
+
+---
+
+If a mutated tool is legitimate, an operator can accept it explicitly. This is never automatic, and the scanner still runs on the accepted definition:
+
+```typescript
+import { reapproveTool } from './src/index';
+
+reapproveTool(session, updatedTool);   // rebinds with a higher approval counter
+```
+
+The declared `version` of each tool is enforced: a server that later declares an older version than the one approved is reported as `version_rollback`. Parameter schemas are canonicalized before hashing, and the pattern scan covers the description plus every string value in the parameter schema.
+
+## Known limitations
+
+This is a research prototype. Open items are tracked as issues:
+
+- [#1](https://github.com/sunilgentyala/contextguard/issues/1) Server attestation has no external trust anchor yet.
+- [#2](https://github.com/sunilgentyala/contextguard/issues/2) The regex scanner has known false positives and misses paraphrased injections.
+- [#3](https://github.com/sunilgentyala/contextguard/issues/3) Differences between the prototype and the paper (isolation-forest profiling, rule count, binding scope).
 
 ---
 

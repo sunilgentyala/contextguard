@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software or corpus in your research, please cite it as below."
 type: software
 title: "ContextGuard: A Zero-Trust Middleware Framework for Securing Model Context Protocol Agent Pipelines"
-version: 1.0.1
-date-released: "2026-03-22"
+version: 1.0.2
+date-released: "2026-12-01"
 repository-code: "https://github.com/sunilgentyala/contextguard"
 license: MIT
 authors:

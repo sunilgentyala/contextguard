@@ -39,10 +39,28 @@ export function generateServerKeyPair(): KeyPair {
   return { privateKey, publicKey };
 }
 
+/**
+ * Canonical JSON: object keys sorted recursively, so two semantically equal
+ * values serialize identically and any nested change alters the output.
+ * (v1.0.0 used a JSON.stringify key whitelist taken from the first tool, which
+ * silently dropped every nested key not present at the top level.)
+ */
+export function canonicalize(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    const s = JSON.stringify(value);
+    return s === undefined ? 'null' : s;
+  }
+  if (Array.isArray(value)) {
+    return '[' + value.map(canonicalize).join(',') + ']';
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj).filter(k => obj[k] !== undefined).sort();
+  return '{' + keys.map(k => JSON.stringify(k) + ':' + canonicalize(obj[k])).join(',') + '}';
+}
+
 /** SHA-256 hash of the canonical JSON serialization of the tool list */
 export function hashToolList(tools: ToolDefinition[]): string {
-  const canonical = JSON.stringify(tools, Object.keys(tools[0] ?? {}).sort());
-  return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
+  return crypto.createHash('sha256').update(canonicalize(tools), 'utf8').digest('hex');
 }
 
 /** Generate a 32-byte cryptographic nonce (client calls this) */
