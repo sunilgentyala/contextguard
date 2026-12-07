@@ -10,8 +10,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
 [![IEEE Xplore](https://img.shields.io/badge/IEEE_Xplore-ICCBI_2026-green.svg)](https://ieeexplore.ieee.org/document/11619741)
 [![Website](https://img.shields.io/badge/Website-sunilgentyala.com-1f6feb.svg)](https://sunilgentyala.com/contextguard/)
-[![Stars](https://img.shields.io/github/stars/sunilgentyala/contextguard?style=social)](https://github.com/sunilgentyala/contextguard/stargazers)
-[![Forks](https://img.shields.io/github/forks/sunilgentyala/contextguard?style=social)](https://github.com/sunilgentyala/contextguard/network/members)
+[![Stars](https://badgen.net/github/stars/sunilgentyala/contextguard?color=yellow)](https://github.com/sunilgentyala/contextguard/stargazers)
+[![Forks](https://badgen.net/github/forks/sunilgentyala/contextguard?color=blue)](https://github.com/sunilgentyala/contextguard/network/members)
 
 <img src="docs/demo.gif" alt="ContextGuard demo: an unchanged tool is authorized, a mutated tool (rug pull) and a poisoned tool are blocked" width="760">
 
